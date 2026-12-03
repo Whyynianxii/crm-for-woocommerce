@@ -1,0 +1,138 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: crm_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_postgres}
+      POSTGRES_DB: crm_woocommerce
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crm_user -d crm_woocommerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8025/api/v1/info"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mariadb:
+    image: mariadb:11
+    environment:
+      MYSQL_DATABASE: ${WP_DB_NAME:-wordpress}
+      MYSQL_USER: ${WP_DB_USER:-wp_user}
+      MYSQL_PASSWORD: ${WP_DB_PASSWORD:-change_me_wp_db}
+      MYSQL_ROOT_PASSWORD: ${WP_DB_ROOT_PASSWORD:-change_me_wp_root}
+    volumes:
+      - wp_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  wordpress:
+    image: wordpress:6.7-php8.2-apache
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    environment:
+      WORDPRESS_DB_HOST: mariadb:3306
+      WORDPRESS_DB_NAME: ${WP_DB_NAME:-wordpress}
+      WORDPRESS_DB_USER: ${WP_DB_USER:-wp_user}
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:-change_me_wp_db}
+    volumes:
+      - wp_html:/var/www/html
+      - ./infra/wordpress/mu-plugins/allow-docker-webhooks.php:/var/www/html/wp-content/mu-plugins/allow-docker-webhooks.php:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost/wp-login.php >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  wp-cli-seed:
+    image: wordpress:cli-2.11-php8.2
+    depends_on:
+      wordpress:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: mariadb:3306
+      WORDPRESS_DB_NAME: ${WP_DB_NAME:-wordpress}
+      WORDPRESS_DB_USER: ${WP_DB_USER:-wp_user}
+      WORDPRESS_DB_PASSWORD: ${WP_DB_PASSWORD:-change_me_wp_db}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-wpadmin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-ChangeMeWpAdmin123!}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-wpadmin@crm-demo.local}
+      WOO_CONSUMER_KEY: ${WOO_CONSUMER_KEY:-ck_replace_with_woo_consumer_key}
+      WOO_CONSUMER_SECRET: ${WOO_CONSUMER_SECRET:-cs_replace_with_woo_consumer_secret}
+      WOO_WEBHOOK_SECRET: ${WOO_WEBHOOK_SECRET:-replace_with_woo_webhook_hmac_secret}
+    volumes:
+      - wp_html:/var/www/html
+      - ./infra/wordpress/seed.sh:/seed.sh:ro
+    entrypoint: ["sh", "/seed.sh"]
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://crm_user:${POSTGRES_PASSWORD:-change_me_postgres}@postgres:5432/crm_woocommerce?schema=public
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      WOO_BASE_URL: http://wordpress:80
+      API_PORT: "4000"
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      NEXT_PUBLIC_APP_NAME: "CRM for WooCommerce"
+
+volumes:
+  postgres_data:
+  redis_data:
+  wp_db_data:
+  wp_html:

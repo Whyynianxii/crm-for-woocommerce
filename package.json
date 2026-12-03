@@ -1,0 +1,40 @@
+{
+  "name": "crm-for-woocommerce",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hexagonal CRM system integrating with WooCommerce via REST API v3, HMAC webhooks, automation workflows, and Agentic AI.",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=apps/api & npm run dev --workspace=apps/web",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/api && npm run build --workspace=apps/web",
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web",
+    "lint": "eslint packages apps --ext .ts,.tsx",
+    "format:check": "prettier --check \"packages/**/*.ts\" \"apps/**/*.{ts,tsx}\"",
+    "format": "prettier --write \"packages/**/*.ts\" \"apps/**/*.{ts,tsx}\"",
+    "test": "npm run test:unit && npm run test:contract && npm run test:integration",
+    "test:unit": "npm run test:unit --workspace=apps/api",
+    "test:coverage": "npm run test:coverage --workspace=apps/api",
+    "test:contract": "npm run test:contract --workspace=apps/api",
+    "test:integration": "npm run test:integration --workspace=apps/api",
+    "test:integration:docker": "npm run test:integration:docker --workspace=apps/api",
+    "test:e2e": "npm run test:e2e --workspace=apps/web",
+    "prisma:generate": "npm run prisma:generate --workspace=apps/api",
+    "openapi:export": "npm run openapi:export --workspace=apps/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.20.0",
+    "eslint": "^9.20.0",
+    "prettier": "^3.5.1",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.24.0"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -1,0 +1,324 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String             @id @default(uuid())
+  email         String             @unique
+  passwordHash  String
+  name          String
+  role          String             @default("agent")
+  createdAt     DateTime           @default(now())
+  notes         Note[]
+  auditLogs     AgentAuditLog[]
+  approvedComms CommunicationLog[]
+  consentEvents ConsentHistory[]
+}
+
+model Customer {
+  id               String             @id @default(uuid())
+  storeId          String             @default("default-store")
+  wooCustomerId    Int?
+  email            String?
+  firstName        String             @default("")
+  lastName         String             @default("")
+  phone            String             @default("")
+  billingAddress   Json?
+  shippingAddress  Json?
+  ltvCents         Int                @default(0)
+  ordersCount      Int                @default(0)
+  rfmRecency       Int                @default(1)
+  rfmFrequency     Int                @default(1)
+  rfmMonetary      Int                @default(1)
+  rfmSegment       String             @default("prospect")
+  marketingConsent Boolean            @default(true)
+  unsubscribedAt   DateTime?
+  anonymizedAt     DateTime?
+  mergedIntoId     String?
+  wooUpdatedAt     DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  orders           Order[]
+  tags             CustomerTag[]
+  notes            Note[]
+  customFields     CustomFieldValue[]
+  communications   CommunicationLog[]
+  automationRuns   AutomationRun[]
+  consentHistory   ConsentHistory[]
+
+  @@unique([storeId, wooCustomerId])
+  @@unique([storeId, email])
+  @@index([storeId, rfmSegment])
+  @@index([mergedIntoId])
+}
+
+model Tag {
+  id        String        @id @default(uuid())
+  name      String        @unique
+  color     String        @default("#6366f1")
+  customers CustomerTag[]
+}
+
+model CustomerTag {
+  customerId String
+  tagId      String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tag        Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([customerId, tagId])
+}
+
+model Note {
+  id           String   @id @default(uuid())
+  customerId   String
+  authorUserId String
+  body         String
+  createdAt    DateTime @default(now())
+  customer     Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  author       User     @relation(fields: [authorUserId], references: [id])
+}
+
+model CustomFieldDefinition {
+  id          String             @id @default(uuid())
+  key         String             @unique
+  label       String
+  fieldType   String
+  optionsJson Json?
+  values      CustomFieldValue[]
+}
+
+model CustomFieldValue {
+  id           String                @id @default(uuid())
+  customerId   String
+  definitionId String
+  valueJson    Json
+  customer     Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  definition   CustomFieldDefinition @relation(fields: [definitionId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, definitionId])
+}
+
+model ConsentHistory {
+  id          String   @id @default(uuid())
+  customerId  String
+  actorUserId String?
+  channel     String   @default("email")
+  consented   Boolean
+  source      String
+  createdAt   DateTime @default(now())
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  actor       User?    @relation(fields: [actorUserId], references: [id])
+}
+
+model Order {
+  id            String               @id @default(uuid())
+  storeId       String               @default("default-store")
+  wooOrderId    Int
+  orderNumber   String
+  customerId    String
+  status        String
+  wooSyncStatus String               @default("SYNCED")
+  currency      String               @default("USD")
+  totalCents    Int
+  refundedCents Int                  @default(0)
+  wooCreatedAt  DateTime
+  wooUpdatedAt  DateTime
+  deletedAt     DateTime?
+  canonicalHash String
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  customer      Customer             @relation(fields: [customerId], references: [id])
+  items         OrderItem[]
+  refunds       Refund[]
+  shipments     Shipment[]
+  statusHistory OrderStatusHistory[]
+
+  @@unique([storeId, wooOrderId])
+  @@index([customerId])
+  @@index([status])
+}
+
+model OrderItem {
+  id           String @id @default(uuid())
+  orderId      String
+  wooProductId Int
+  sku          String @default("")
+  name         String
+  quantity     Int
+  totalCents   Int
+  order        Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Refund {
+  id          String   @id @default(uuid())
+  orderId     String
+  wooRefundId Int?
+  amountCents Int
+  reason      String   @default("")
+  createdAt   DateTime @default(now())
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model Shipment {
+  id             String   @id @default(uuid())
+  orderId        String
+  carrier        String
+  trackingNumber String
+  trackingUrl    String   @default("")
+  shippedAt      DateTime @default(now())
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model OrderStatusHistory {
+  id         String   @id @default(uuid())
+  orderId    String
+  fromStatus String
+  toStatus   String
+  source     String
+  changedAt  DateTime @default(now())
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model SyncCursor {
+  id              String    @id
+  storeId         String
+  resource        String
+  lastPage        Int       @default(0)
+  lastSyncedAt    DateTime?
+  lastReconcileAt DateTime?
+  status          String    @default("IDLE")
+}
+
+model WebhookInbox {
+  id           String    @id @default(uuid())
+  deliveryId   String    @unique
+  topic        String
+  resourceId   String
+  status       String    @default("PENDING")
+  attempts     Int       @default(0)
+  payload      Json
+  errorMessage String?
+  createdAt    DateTime  @default(now())
+  processedAt  DateTime?
+
+  @@index([status, createdAt])
+}
+
+model OutboxEvent {
+  id             String    @id @default(uuid())
+  aggregateType  String
+  aggregateId    String
+  eventType      String
+  payload        Json
+  idempotencyKey String    @unique
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  createdAt      DateTime  @default(now())
+  publishedAt    DateTime?
+
+  @@index([status, createdAt])
+}
+
+model DeadLetterEvent {
+  id             String    @id @default(uuid())
+  source         String
+  topicOrJob     String
+  idempotencyKey String
+  payload        Json
+  errorMessage   String
+  stackTrace     String    @default("")
+  status         String    @default("OPEN")
+  replayCount    Int       @default(0)
+  createdAt      DateTime  @default(now())
+  replayedAt     DateTime?
+}
+
+model Template {
+  id             String             @id @default(uuid())
+  name           String             @unique
+  channel        String             @default("email")
+  subject        String
+  bodyHtml       String
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  automations    AutomationRule[]
+  communications CommunicationLog[]
+}
+
+model AutomationRule {
+  id            String           @id @default(uuid())
+  name          String
+  triggerEvent  String
+  conditionJson Json?
+  delayMinutes  Int              @default(0)
+  templateId    String
+  isActive      Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  template      Template         @relation(fields: [templateId], references: [id])
+  runs          AutomationRun[]
+}
+
+model AutomationRun {
+  id              String             @id @default(uuid())
+  ruleId          String
+  customerId      String
+  triggerEntityId String
+  idempotencyKey  String             @unique
+  status          String             @default("PENDING")
+  scheduledFor    DateTime
+  executedAt      DateTime?
+  rule            AutomationRule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  customer        Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  communications  CommunicationLog[]
+}
+
+model CommunicationLog {
+  id                String         @id @default(uuid())
+  customerId        String
+  templateId        String?
+  automationRunId   String?
+  channel           String         @default("email")
+  direction         String         @default("outbound")
+  subject           String
+  bodyHtml          String
+  status            String
+  providerMessageId String?
+  approvedByUserId  String?
+  sentAt            DateTime?
+  createdAt         DateTime       @default(now())
+  customer          Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  template          Template?      @relation(fields: [templateId], references: [id])
+  automationRun     AutomationRun? @relation(fields: [automationRunId], references: [id])
+  approvedBy        User?          @relation(fields: [approvedByUserId], references: [id])
+}
+
+model Segment {
+  id            String   @id @default(uuid())
+  name          String
+  description   String   @default("")
+  rulesJson     Json
+  generatedByAi Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model AgentAuditLog {
+  id            String   @id @default(uuid())
+  userId        String
+  agentType     String
+  customerId    String?
+  inputJson     Json
+  toolCallsJson Json
+  outputJson    Json
+  status        String
+  latencyMs     Int
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id])
+}
