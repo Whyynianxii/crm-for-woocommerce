@@ -857,6 +857,25 @@
         ]
       }
     },
+    "/api/v1/automations/run-winback": {
+      "post": {
+        "operationId": "CommsController_runWinback",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Templates, Automations & Communications"
+        ]
+      }
+    },
     "/api/v1/automations/{id}": {
       "patch": {
         "operationId": "CommsController_updateAutomation",

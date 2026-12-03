@@ -60,15 +60,18 @@ test('critical flow: signed webhook -> customer 360 -> automation email logged -
 
   // 3. Verify Nora Lin appears in Customers list and open Customer 360
   await page.goto('/customers');
-  await page.getByLabel('Search customers').fill('nora.lin');
+  await page.getByLabel('Search customers', { exact: true }).fill('nora.lin');
   await expect(page.getByRole('link', { name: 'Nora Lin' })).toBeVisible();
   await page.getByRole('link', { name: 'Nora Lin' }).click();
 
   await expect(page.getByRole('heading', { name: 'Nora Lin' })).toBeVisible();
   await expect(page.getByText('$135.00').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Unified Customer Timeline/i })).toBeVisible();
 
   // 4. Verify First Purchase Thank-You automation email was logged in Communication Log
-  await expect(page.getByText(/Welcome Nora! Thank you for order #WC-9501/i)).toBeVisible();
+  await expect(
+    page.getByText('Welcome Nora! Thank you for order #WC-9501', { exact: true }),
+  ).toBeVisible();
 
   // 5. Run AI Insight Agent & Outreach HITL Draft -> Approve & Send
   await page.getByRole('button', { name: 'Run Insight Agent' }).click();
@@ -97,8 +100,9 @@ test('critical flow: signed webhook -> customer 360 -> automation email logged -
   await expect(page.getByRole('heading', { name: /Segments & AI Segment Builder/i })).toBeVisible();
   await page.goto('/sync-health');
   await expect(
-    page.getByRole('heading', { name: /Sync Health & Dead-Letter Queue/i }),
+    page.getByRole('heading', { name: /Sync Health, DLQ & AI Audit Logs/i }),
   ).toBeVisible();
+  await expect(page.getByRole('heading', { name: /AI Agent Tool-Call Audit Logs/i })).toBeVisible();
   await page.goto('/workflows');
   await expect(page.getByText('First Purchase Thank-You').first()).toBeVisible();
 });

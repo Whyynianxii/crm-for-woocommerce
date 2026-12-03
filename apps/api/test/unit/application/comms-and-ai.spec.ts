@@ -251,4 +251,59 @@ describe('Templates, Automations, Segments, Analytics & Agentic AI', () => {
     expect(overview.proactiveInsights.some((i) => i.id === 'weekly-momentum')).toBe(true);
     expect(overview.proactiveInsights.some((i) => i.id === 'fulfillment-queue')).toBe(true);
   });
+
+  it('enrolls 60-day inactive buyers via runWinbackSweep idempotently', async () => {
+    const { automation, custRepo, ordRepo, sender } = setup();
+    const inactiveId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee10';
+    await custRepo.save({
+      id: inactiveId,
+      storeId: 'default-store',
+      wooCustomerId: 910,
+      email: 'sleepy@example.com',
+      firstName: 'Sleepy',
+      lastName: 'Shopper',
+      phone: '',
+      billingAddress: null,
+      shippingAddress: null,
+      ltvCents: 9000,
+      ordersCount: 1,
+      rfmRecency: 1,
+      rfmFrequency: 1,
+      rfmMonetary: 2,
+      rfmSegment: 'hibernating',
+      marketingConsent: true,
+      unsubscribedAt: null,
+      anonymizedAt: null,
+      mergedIntoId: null,
+      wooUpdatedAt: new Date(),
+      createdAt: new Date(Date.now() - 80 * 86400_000),
+      updatedAt: new Date(),
+    });
+    await ordRepo.saveOrderGraph({
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff10',
+      storeId: 'default-store',
+      wooOrderId: 9101,
+      orderNumber: 'WC-9101',
+      customerId: inactiveId,
+      status: 'completed',
+      wooSyncStatus: 'SYNCED',
+      currency: 'USD',
+      totalCents: 9000,
+      refundedCents: 0,
+      wooCreatedAt: new Date(Date.now() - 65 * 86400_000),
+      wooUpdatedAt: new Date(Date.now() - 65 * 86400_000),
+      deletedAt: null,
+      canonicalHash: 'h-9101',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const first = await automation.runWinbackSweep('default-store', 60);
+    expect(first.enrolled).toBe(1);
+    expect(sender.sent.some((m) => m.to === 'sleepy@example.com')).toBe(true);
+
+    // Idempotent on second sweep in same period
+    const second = await automation.runWinbackSweep('default-store', 60);
+    expect(second.enrolled).toBe(0);
+  });
 });

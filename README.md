@@ -35,15 +35,15 @@ npm run start --workspace=apps/web
 ## Key Features
 
 - **WooCommerce Hybrid Sync:** Paginated REST API v3 backfill (`X-WP-TotalPages`), raw-body HMAC-SHA256 webhook verification (`timingSafeEqual`), `WebhookInbox` idempotency + 60s orphan sweeper, `canonicalHash` echo-loop guard, outbound status/tracking note push-back, nightly delta reconciliation, and a Dead-Letter Queue UI with one-click replay.
-- **Customer Data Management:** Customer 360 profile (orders, qualifying LTV, deterministic RFM score, tags, notes, schema-validated custom fields), rule-based segments, duplicate detection & transactional merge, CSV import/export (formula-injection safe), and deep GDPR export/anonymization.
-- **Order Tracking:** Filterable orders list, `OrderLifecycleStateMachine` status transitions, refunds, shipment tracking notes pushed to WooCommerce (`customer_note: true`), and status timeline.
-- **Communication Workflows:** `MessageTemplateFactory` (HTML-escaped variables & CRLF-stripped subjects), `Observer` automation rules (`First Purchase Thank-You`, `Order Shipped`, `60-Day Win-Back`, `7-Day Review Request`), signed two-step unsubscribe (`GET` read-only, `POST` mutation + RFC 8058), Mailpit SMTP delivery, and sandboxed Communication Log.
-- **Analytics:** Net revenue trends, repeat-purchase rate, monthly cohort retention anchored to first qualifying order month, RFM distribution, and segment sizes.
+- **Customer Data Management:** Customer 360 profile (orders, qualifying LTV, deterministic RFM score, unified chronological timeline, tags with add/remove, notes, schema-validated custom fields), rule-based segments (manual builder + match viewer), duplicate detection & transactional merge, CSV import/export (formula-injection safe), and deep GDPR export/anonymization.
+- **Order Tracking:** Filterable orders list, `OrderLifecycleStateMachine` status transitions, refunds list, shipment tracking notes pushed to WooCommerce (`customer_note: true`), and status timeline.
+- **Communication Workflows:** `MessageTemplateFactory` (HTML-escaped variables & CRLF-stripped subjects), template create/edit UI, `Observer` automation rules (`First Purchase Thank-You`, `Order Shipped`, `60-Day Win-Back` with manual/scheduled sweep, `7-Day Review Request`), signed two-step unsubscribe (`GET` read-only, `POST` mutation + RFC 8058), Mailpit SMTP delivery, and sandboxed Communication Log.
+- **Analytics & Data Visualization:** Executive Overview with `7D / 30D / 90D / All` range pills, Proactive CRM Intelligence signals, Recent Store Activity, **Order & Day Analysis** (`/analysis/orders`: daily revenue curve, orders per day, Mon–Sun day-of-week analysis, order value histogram, status donut, highest vs least orders, CSV export), **Customer & Product Analysis** (`/analysis/customers`: lifecycle donut, 0–100 health score distribution, Top 10 LTV horizontal chart, Pareto concentration, top products), and monthly cohort retention.
 - **Agentic AI (`LlmPort`):**
   - **Customer Insight Agent** (`get_customer`, `get_orders`, `get_communications` -> summary + next-best-action)
   - **Outreach Agent** (persists `DRAFT` -> human reviews/edits -> approves send)
   - **Segment Agent** (natural language -> Zod AST-allowlisted rule JSON)
-  - Full tool-call audit log (`AgentAuditLog`) + deterministic `MockLlmAdapter` for offline/CI tests.
+  - Full tool-call audit log viewer (`/sync-health`) + deterministic `MockLlmAdapter` for offline/CI tests.
 
 ---
 

@@ -227,5 +227,21 @@ describe('WooSyncUseCase & OrderUseCase', () => {
     expect(replayed.status).toBe('REPLAYED');
     expect(replayed.replayCount).toBe(1);
     expect(jobQueue.replayedJobs).toHaveLength(1);
+
+    // Outbox relay flushes pending outbox events
+    await syncRepo.enqueueOutboxEvent({
+      id: crypto.randomUUID(),
+      aggregateType: 'order',
+      aggregateId: 'ord-pending-1',
+      eventType: 'order.completed',
+      payload: { customerId: 'missing' },
+      idempotencyKey: 'pending-relay-1',
+      status: 'PENDING',
+      attempts: 0,
+      createdAt: new Date(),
+      publishedAt: null,
+    });
+    const flushed = await syncUseCase.flushPendingOutbox();
+    expect(flushed).toBe(1);
   });
 });

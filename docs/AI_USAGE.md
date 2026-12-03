@@ -68,3 +68,27 @@ This log transparently tracks how AI assistants and subagent roles were used at 
   5. **Security & Correctness Hardening (Majors #5–#13 & Minors):** Required `req.rawBody` without fallback; added Next.js `/api/proxy` `/api/v1/*` path allowlist + CSRF `Origin`/`Sec-Fetch-Site` check; scoped WordPress `mu-plugin` `reject_unsafe_urls` strictly to internal Docker hosts; rewrote `seed.sh` API key SQL using `$wpdb->prepare`; fixed `List-Unsubscribe` proxy path (`/api/proxy/api/v1/unsubscribe/...`); added delayed shipment fallback + draft IDOR validation + atomic run claim; prevented empty CSV cells from wiping existing customer fields; pinned JWT `HS256` algorithm; added Zod pagination bounds and disabled Swagger in `production`.
 - **What Was Verified / Corrected:** Applied all fixes and re-ran full lint, typecheck, unit coverage, contract, integration, build, OpenAPI export, and Playwright E2E suites.
 - **What Was Learned:** Having an independent AI Reviewer pass audit real code after implementation is indispensable for catching subtle security issues (like substring PII matching, missing `Origin` checks on proxies, and hash field drift between two use cases).
+
+---
+
+## Phase 2.5 — Analytics Deep-Dive, SmartCRM AI Alignment & Final Completeness
+
+### Step 2.5: Order/Day & Customer Analysis + Requirement Gap Closure (`AI-Role: Implementer`, `AI-Role: Test-Writer`, `AI-Role: Doc-Writer`)
+- **Prompt / Intent:** Expand analytics with interactive graphs (daily revenue trend, orders per day, day-of-week Mon–Sun, order value histogram, highest/least orders, customer health 0–100 score, Pareto top-20% concentration, proactive CRM insights inspired by `SmartCRM AI`), generate initial Prisma SQL migration for Docker, implement Outbox relay + 60-day win-back sweep, and close UI gaps (Customer 360 Unified Timeline, Order Refunds card, Template Editor update, Manual Segment Builder + match viewer, and AI Agent Audit Log viewer).
+- **What AI Produced:**
+  - `apps/api/prisma/migrations/0001_init/migration.sql` generated offline via `prisma migrate diff`.
+  - Expanded `AnalyticsUseCase`, `AutomationEngineUseCase.runWinbackSweep()`, `WooSyncUseCase.flushPendingOutbox()`, and `POST /api/v1/automations/run-winback`.
+  - Built `apps/web/src/components/charts.tsx`, `/analysis/orders`, `/analysis/customers`, Proactive CRM Intelligence cards, Unified Timeline, Refunds card, AI Audit Logs viewer, and Global Quick Search.
+- **What Was Verified / Corrected:**
+  - Caught that initial `AnalyticsUseCase` additions lowered Vitest branch coverage slightly from `70.93%` to `69.94%` (0.06% below the `70%` threshold) and Playwright strict mode matched two elements on `"Orders Per Day"`. Added targeted branch tests for `at_risk` / 7-day momentum / `runWinbackSweep` / `flushPendingOutbox` and switched Playwright assertion to `getByRole('heading', { name: 'Orders Per Day' })`.
+- **What Was Learned:** Comparing our deliverables against both an earlier prototype (`SmartCRM AI`) and the formal requirements checklist caught high-value operational details (like the missing `prisma/migrations` SQL script for Docker and the missing UI viewer for `AgentAuditLog`).
+
+### Phase 2.5 Reviewer Sign-Off & Hardening
+
+- **Role:** `Reviewer` -> `Implementer`
+- **Prompt / Intent:** Review all Phase 2.5 changes (Prisma SQL migration, outbox relay, 60-day win-back sweep, Customer 360 timeline/tag removal, Order refunds, Workflows template editing/win-back button, Segments manual rule builder & match preview, Global quick search, Sync Health AI audit log viewer) for security, hexagonal layering, and edge cases.
+- **Reviewer Verdict:** Approved with zero blockers; caught three hardening items:
+  1. Playwright E2E `getByLabel('Search customers')` conflicted with the new header `aria-label="Quick search customers"` due to substring matching (`{ exact: true }` fix needed).
+  2. `OrderUseCase` (`updateStatus`, `addShipment`) enqueued `OutboxEvent` rows as `PENDING` without calling `markOutboxPublished`, which would cause the 60s `flushPendingOutbox` relay to re-publish them once; also duplicate `idempotencyKey` upserts in `PrismaSyncRepository` retain the prior row's `id`, requiring defensive `try/catch` around `markOutboxPublished`/`markOutboxFailed`.
+  3. `AutomationEngineUseCase.handleDomainEvent` ignored `event.idempotencyKey` for `customer.inactive_60d`, blocking next-cycle re-enrollment.
+- **What Was Verified / Fixed:** Applied all three fixes cleanly (`publishWithOutbox` helper in `OrderUseCase`, defensive `try/catch` in `WooSyncUseCase.dispatchDomainEvent`, cycle-scoped `idempotencyKey` for `customer.inactive_60d`, and `{ exact: true }` in `apps/web/e2e/critical-flow.spec.ts`), then re-ran the complete verification suite (`lint`, `format:check`, `typecheck`, `test:coverage`, `test:contract`, `test:integration`, `build`, `openapi:export`, `test:e2e`).
