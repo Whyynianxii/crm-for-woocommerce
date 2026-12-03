@@ -15,7 +15,7 @@ CRM-for-WooCommerce is a full-stack, Hexagonal-Architecture Customer Relationshi
 - **Frontend:** Next.js 15 (App Router), React 19, Tailwind CSS v4, TanStack Query v5, Lucide icons, same-origin `/api/proxy` CSRF boundary
 - **WooCommerce Integration:** Official WooCommerce REST API v3 + raw-body HMAC-SHA256 Webhooks (`X-WC-Webhook-Signature` with `crypto.timingSafeEqual`)
 - **AI Features:** Anthropic Messages API (`@anthropic-ai/sdk`) tool use behind a hexagonal `LlmPort` with a deterministic `MockLlmAdapter` for CI/offline testing
-- **Testing & CI:** Vitest (>95% domain/application coverage), WooCommerce recorded-fixture contract tests, Supertest API integration tests, Testcontainers (Postgres + Redis), Playwright E2E, GitHub Actions CI
+- **Testing & CI:** Vitest (94.5% domain/application coverage), WooCommerce recorded-fixture contract tests, Supertest API integration tests, Testcontainers (Postgres + Redis), Playwright E2E, GitHub Actions CI
 - **Local Infra:** `docker-compose.yml` (WordPress + WooCommerce + MariaDB + automated WP-CLI seeder + dev HTTP webhook `mu-plugin`, PostgreSQL, Redis, Mailpit)
 
 ## How AI Tools Were Used
@@ -44,7 +44,7 @@ CRM-for-WooCommerce is a full-stack, Hexagonal-Architecture Customer Relationshi
 - **Tests:** `npm run test:coverage && npm run test:contract && npm run test:integration && npm run test:e2e`
 
 ## Links
-- **Repository URL:** `<ADD_GITHUB_REPO_URL>`
+- **Repository URL:** `https://github.com/Whyynianxii/crm-for-woocommerce`
 - **Deployed Demo URL:** `<ADD_DEPLOYED_URL>`
 
 ## Known Limitations
