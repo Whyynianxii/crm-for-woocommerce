@@ -33,6 +33,7 @@ export interface CustomerExtremumRow {
   ltvCents: number;
   ordersCount: number;
   rfmSegment: string;
+  healthScore: number;
   marketingConsent: boolean;
 }
 
@@ -51,8 +52,27 @@ export interface DayOfWeekRow {
   averageOrderValueCents: number;
 }
 
+export interface ProactiveInsight {
+  id: string;
+  severity: 'success' | 'info' | 'warning' | 'danger';
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionHref: string;
+}
+
+export interface ActivityFeedItem {
+  id: string;
+  kind: 'order' | 'status' | 'refund';
+  title: string;
+  subtitle: string;
+  href: string;
+  occurredAt: string;
+}
+
 export interface AnalyticsOverview {
   totalRevenueCents: number;
+  grossRevenueCents: number;
   totalOrders: number;
   allOrdersCount: number;
   totalRefundedCents: number;
@@ -66,16 +86,24 @@ export interface AnalyticsOverview {
   consentedCustomers: number;
   repeatPurchaseRate: number;
   averageOrderValueCents: number;
+  avgDaysToSecondOrder: number | null;
+  top20RevenueSharePct: number;
+  recent7dRevenueCents: number;
+  prior7dRevenueCents: number;
+  revenueDeltaPct: number | null;
   revenueByMonth: Array<{ month: string; revenueCents: number; ordersCount: number }>;
   dailyAnalysis: DailyAnalysisRow[];
   dayOfWeekAnalysis: DayOfWeekRow[];
   orderValueBuckets: Array<{ label: string; count: number; revenueCents: number }>;
   orderStatusBreakdown: Array<{ status: string; count: number; totalCents: number }>;
+  scoreDistribution: Array<{ bucket: string; count: number }>;
   highestOrders: OrderExtremumRow[];
   leastOrders: OrderExtremumRow[];
   topCustomers: CustomerExtremumRow[];
   leastCustomers: CustomerExtremumRow[];
   topProducts: Array<{ name: string; sku: string; unitsSold: number; revenueCents: number }>;
+  proactiveInsights: ProactiveInsight[];
+  recentActivity: ActivityFeedItem[];
   cohorts: CohortRow[];
   segmentSizes: Array<{ name: string; count: number }>;
   rfmBreakdown: Array<{ segment: string; count: number }>;
@@ -109,18 +137,38 @@ export class AnalyticsUseCase {
     const qualifyingOrders = ordersInRange.filter((o) =>
       QUALIFYING_LTV_STATUSES.includes(o.status),
     );
-
     const netOrderCents = (o: (typeof qualifyingOrders)[number]) =>
       Math.max(0, o.totalCents - o.refundedCents);
 
     const totalRevenueCents = qualifyingOrders.reduce((sum, o) => sum + netOrderCents(o), 0);
+    const grossRevenueCents = ordersInRange.reduce((sum, o) => sum + o.totalCents, 0);
     const totalOrders = qualifyingOrders.length;
     const totalRefundedCents = ordersInRange.reduce((sum, o) => sum + o.refundedCents, 0);
-    const grossOrdersTotal = ordersInRange.reduce((sum, o) => sum + o.totalCents, 0);
     const refundRate =
-      grossOrdersTotal > 0 ? Number(((totalRefundedCents / grossOrdersTotal) * 100).toFixed(1)) : 0;
+      grossRevenueCents > 0
+        ? Number(((totalRefundedCents / grossRevenueCents) * 100).toFixed(1))
+        : 0;
     const averageOrderValueCents =
       totalOrders > 0 ? Math.round(totalRevenueCents / totalOrders) : 0;
+
+    // 7d vs prior 7d momentum (relative to reference now)
+    const nowMs = Date.now();
+    const dayMs = 86400_000;
+    const recent7dRevenueCents = qualifyingOrders
+      .filter((o) => nowMs - o.wooCreatedAt.getTime() <= 7 * dayMs)
+      .reduce((s, o) => s + netOrderCents(o), 0);
+    const prior7dRevenueCents = qualifyingOrders
+      .filter((o) => {
+        const age = nowMs - o.wooCreatedAt.getTime();
+        return age > 7 * dayMs && age <= 14 * dayMs;
+      })
+      .reduce((s, o) => s + netOrderCents(o), 0);
+    const revenueDeltaPct =
+      prior7dRevenueCents > 0
+        ? Number(
+            (((recent7dRevenueCents - prior7dRevenueCents) / prior7dRevenueCents) * 100).toFixed(1),
+          )
+        : null;
 
     // Extremum orders (highest & least qualifying orders)
     const sortedOrdersByNetDesc = [...qualifyingOrders].sort(
@@ -151,13 +199,33 @@ export class AnalyticsUseCase {
     const highestOrderCents = highestOrders[0]?.netCents ?? 0;
     const leastOrderCents = leastOrders[0]?.netCents ?? 0;
 
-    // Customer lifecycle & extremum customers
+    // Customer lifecycle, health score (0-100), Pareto concentration, and time-to-2nd-order
     const ordersPerCustomer = new Map<string, typeof qualifyingOrders>();
     for (const o of qualifyingOrders) {
       const list = ordersPerCustomer.get(o.customerId) ?? [];
       list.push(o);
       ordersPerCustomer.set(o.customerId, list);
     }
+
+    const secondOrderDeltasDays: number[] = [];
+    for (const list of ordersPerCustomer.values()) {
+      if (list.length >= 2) {
+        const sorted = [...list].sort(
+          (a, b) => a.wooCreatedAt.getTime() - b.wooCreatedAt.getTime(),
+        );
+        const diffDays = Math.max(
+          0,
+          Math.round((sorted[1].wooCreatedAt.getTime() - sorted[0].wooCreatedAt.getTime()) / dayMs),
+        );
+        secondOrderDeltasDays.push(diffDays);
+      }
+    }
+    const avgDaysToSecondOrder =
+      secondOrderDeltasDays.length > 0
+        ? Math.round(
+            secondOrderDeltasDays.reduce((s, d) => s + d, 0) / secondOrderDeltasDays.length,
+          )
+        : null;
 
     const orderingCustomersCount = ordersPerCustomer.size;
     const repeatCustomers = Array.from(ordersPerCustomer.values()).filter(
@@ -173,6 +241,12 @@ export class AnalyticsUseCase {
         ? Number(((repeatCustomers / orderingCustomersCount) * 100).toFixed(1))
         : 0;
 
+    const computeHealthScore = (c: (typeof activeCustomers)[number]): number => {
+      const weighted =
+        ((c.rfmMonetary / 5) * 0.4 + (c.rfmFrequency / 5) * 0.3 + (c.rfmRecency / 5) * 0.3) * 100;
+      return Math.min(100, Math.max(0, Math.round(weighted)));
+    };
+
     const toCustomerRow = (c: (typeof activeCustomers)[number]): CustomerExtremumRow => ({
       id: c.id,
       name: `${c.firstName} ${c.lastName}`.trim() || c.email || 'Guest',
@@ -180,11 +254,18 @@ export class AnalyticsUseCase {
       ltvCents: c.ltvCents,
       ordersCount: c.ordersCount,
       rfmSegment: c.rfmSegment,
+      healthScore: computeHealthScore(c),
       marketingConsent: c.marketingConsent && !c.unsubscribedAt,
     });
 
     const customersByLtvDesc = [...activeCustomers].sort((a, b) => b.ltvCents - a.ltvCents);
-    const topCustomers = customersByLtvDesc.slice(0, 5).map(toCustomerRow);
+    const top20Count = Math.max(1, Math.ceil(customersByLtvDesc.length * 0.2));
+    const totalCustomerLtv = customersByLtvDesc.reduce((s, c) => s + c.ltvCents, 0);
+    const top20Ltv = customersByLtvDesc.slice(0, top20Count).reduce((s, c) => s + c.ltvCents, 0);
+    const top20RevenueSharePct =
+      totalCustomerLtv > 0 ? Math.round((top20Ltv / totalCustomerLtv) * 100) : 0;
+
+    const topCustomers = customersByLtvDesc.slice(0, 10).map(toCustomerRow);
     const orderingActiveCustomers = customersByLtvDesc.filter((c) => c.ordersCount > 0);
     const leastCustomers = (
       orderingActiveCustomers.length > 0
@@ -193,6 +274,27 @@ export class AnalyticsUseCase {
     )
       .slice(0, 5)
       .map(toCustomerRow);
+
+    // Health Score Distribution (0-20, 21-40, 41-60, 61-80, 81-100)
+    const scoreBuckets: Record<string, number> = {
+      '0-20': 0,
+      '21-40': 0,
+      '41-60': 0,
+      '61-80': 0,
+      '81-100': 0,
+    };
+    for (const c of activeCustomers) {
+      const s = computeHealthScore(c);
+      if (s <= 20) scoreBuckets['0-20']++;
+      else if (s <= 40) scoreBuckets['21-40']++;
+      else if (s <= 60) scoreBuckets['41-60']++;
+      else if (s <= 80) scoreBuckets['61-80']++;
+      else scoreBuckets['81-100']++;
+    }
+    const scoreDistribution = Object.entries(scoreBuckets).map(([bucket, count]) => ({
+      bucket,
+      count,
+    }));
 
     // Monthly revenue
     const monthlyMap = new Map<string, { revenueCents: number; ordersCount: number }>();
@@ -225,7 +327,7 @@ export class AnalyticsUseCase {
         averageOrderValueCents: v.ordersCount > 0 ? Math.round(v.revenueCents / v.ordersCount) : 0,
       }));
 
-    // Day-of-week analysis (Sun=0..Sat=6, ordered Mon..Sun for business readability)
+    // Day-of-week analysis (Mon..Sun)
     const dowTotals = Array.from({ length: 7 }, (_, dayIndex) => ({
       dayIndex,
       dayName: DAY_NAMES[dayIndex],
@@ -263,7 +365,7 @@ export class AnalyticsUseCase {
       revenueCents,
     }));
 
-    // Order status breakdown across ALL non-deleted orders in range
+    // Order status breakdown
     const statusMap = new Map<string, { count: number; totalCents: number }>();
     for (const o of ordersInRange) {
       const curr = statusMap.get(o.status) ?? { count: 0, totalCents: 0 };
@@ -275,7 +377,7 @@ export class AnalyticsUseCase {
       .sort((a, b) => b[1].count - a[1].count)
       .map(([status, v]) => ({ status, ...v }));
 
-    // Top products across qualifying orders
+    // Top products
     const productMap = new Map<
       string,
       { name: string; sku: string; unitsSold: number; revenueCents: number }
@@ -297,6 +399,74 @@ export class AnalyticsUseCase {
     const topProducts = Array.from(productMap.values())
       .sort((a, b) => b.revenueCents - a.revenueCents)
       .slice(0, 6);
+
+    // Proactive CRM Intelligence Insights (inspired by SmartCRM AI + WooCommerce domain signals)
+    const proactiveInsights: ProactiveInsight[] = [];
+    const atRisk = activeCustomers.filter(
+      (c) => c.rfmSegment === 'at_risk' || c.rfmSegment === 'hibernating',
+    );
+    if (atRisk.length > 0) {
+      proactiveInsights.push({
+        id: 'at-risk',
+        severity: 'danger',
+        title: `${atRisk.length} At-Risk / Hibernating Customer(s)`,
+        description: `Customers with prior orders who are slipping away. Trigger a 60-day win-back or AI Outreach draft.`,
+        actionLabel: 'Inspect At-Risk',
+        actionHref: '/customers',
+      });
+    }
+    const processingOrders = ordersInRange.filter(
+      (o) => o.status === 'processing' || o.status === 'pending' || o.status === 'on-hold',
+    );
+    if (processingOrders.length > 0) {
+      proactiveInsights.push({
+        id: 'fulfillment-queue',
+        severity: 'warning',
+        title: `${processingOrders.length} Open Order(s) Awaiting Fulfillment`,
+        description: `Add shipment tracking or mark completed to push updates back to WooCommerce and notify buyers.`,
+        actionLabel: 'Open Fulfillment Queue',
+        actionHref: '/orders',
+      });
+    }
+    if (revenueDeltaPct !== null) {
+      proactiveInsights.push({
+        id: 'weekly-momentum',
+        severity: revenueDeltaPct >= 0 ? 'success' : 'warning',
+        title: `7-Day Revenue ${revenueDeltaPct >= 0 ? 'Up' : 'Down'} ${Math.abs(revenueDeltaPct)}%`,
+        description: `Last 7 days generated $${(recent7dRevenueCents / 100).toFixed(2)} vs $${(prior7dRevenueCents / 100).toFixed(2)} in the prior 7-day window.`,
+        actionLabel: 'View Day Analysis',
+        actionHref: '/analysis/orders',
+      });
+    }
+    if (top20RevenueSharePct >= 55 && activeCustomers.length >= 3) {
+      proactiveInsights.push({
+        id: 'pareto-concentration',
+        severity: 'info',
+        title: `Top 20% Drive ${top20RevenueSharePct}% of Revenue`,
+        description: `High Pareto concentration—protect top spenders with VIP tags and convert ${oneTimeCustomers} one-time buyer(s).`,
+        actionLabel: 'View Customer Analysis',
+        actionHref: '/analysis/customers',
+      });
+    }
+
+    // Recent activity feed
+    const recentActivity: ActivityFeedItem[] = [...ordersInRange]
+      .sort((a, b) => b.wooCreatedAt.getTime() - a.wooCreatedAt.getTime())
+      .slice(0, 8)
+      .map((o) => {
+        const cust = customerMap.get(o.customerId);
+        const custName = cust
+          ? `${cust.firstName} ${cust.lastName}`.trim() || cust.email || 'Guest'
+          : 'Guest';
+        return {
+          id: o.id,
+          kind: o.refundedCents > 0 ? 'refund' : o.status === 'completed' ? 'order' : 'status',
+          title: `Order #${o.orderNumber} (${o.status}) · $${(o.totalCents / 100).toFixed(2)}`,
+          subtitle: `${custName} · ${o.items?.[0]?.name ?? 'WooCommerce order'}`,
+          href: `/orders/${o.id}`,
+          occurredAt: o.wooCreatedAt.toISOString(),
+        };
+      });
 
     // Monthly cohorts anchored to first qualifying order month
     const cohortMembers = new Map<string, Set<string>>();
@@ -357,6 +527,7 @@ export class AnalyticsUseCase {
 
     return {
       totalRevenueCents,
+      grossRevenueCents,
       totalOrders,
       allOrdersCount: ordersInRange.length,
       totalRefundedCents,
@@ -370,16 +541,24 @@ export class AnalyticsUseCase {
       consentedCustomers,
       repeatPurchaseRate,
       averageOrderValueCents,
+      avgDaysToSecondOrder,
+      top20RevenueSharePct,
+      recent7dRevenueCents,
+      prior7dRevenueCents,
+      revenueDeltaPct,
       revenueByMonth,
       dailyAnalysis,
       dayOfWeekAnalysis,
       orderValueBuckets,
       orderStatusBreakdown,
+      scoreDistribution,
       highestOrders,
       leastOrders,
       topCustomers,
       leastCustomers,
       topProducts,
+      proactiveInsights,
+      recentActivity,
       cohorts,
       segmentSizes,
       rfmBreakdown,

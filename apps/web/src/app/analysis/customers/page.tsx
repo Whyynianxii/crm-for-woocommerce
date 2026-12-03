@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { AppShell } from '@/components/app-shell';
-import { DonutChart, VerticalBarChart } from '@/components/charts';
+import { DonutChart, HorizontalBarChart, VerticalBarChart } from '@/components/charts';
 import { Badge, Button, Card, StatCard } from '@/components/ui';
 import { AnalyticsOverview } from '@/lib/analytics-types';
 import { apiFetch, formatMoney } from '@/lib/api';
@@ -22,7 +22,7 @@ export default function CustomerAnalysisPage() {
   return (
     <AppShell
       title="Customer & Product Analysis"
-      subtitle="Compare highest-LTV vs lowest-spend buyers, customer lifecycle splits, RFM tiers, and top products."
+      subtitle="Compare highest-LTV vs lowest-spend buyers, 0–100 health scores, Pareto revenue share, repeat velocity, and top products."
       actions={
         <Link href="/customers">
           <Button>Open Directory</Button>
@@ -37,7 +37,7 @@ export default function CustomerAnalysisPage() {
             <StatCard
               label="Top Customer LTV"
               value={formatMoney(data.topCustomers[0]?.ltvCents ?? 0)}
-              hint={data.topCustomers[0]?.name ?? '—'}
+              hint={`${data.topCustomers[0]?.name ?? '—'} (Top 20% = ${data.top20RevenueSharePct}% rev)`}
             />
             <StatCard
               label="Least Spend Buyer"
@@ -47,7 +47,11 @@ export default function CustomerAnalysisPage() {
             <StatCard
               label="Repeat Buyers"
               value={`${data.repeatCustomers} / ${data.activeCustomers}`}
-              hint={`${data.repeatPurchaseRate}% repeat purchase rate`}
+              hint={
+                data.avgDaysToSecondOrder !== null
+                  ? `${data.repeatPurchaseRate}% repeat · ~${data.avgDaysToSecondOrder}d to 2nd order`
+                  : `${data.repeatPurchaseRate}% repeat purchase rate`
+              }
             />
             <StatCard
               label="Email Reachable"
@@ -56,13 +60,13 @@ export default function CustomerAnalysisPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Card className="p-6">
               <h2 className="text-base font-semibold text-slate-900">
                 Customer Lifecycle Breakdown
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Repeat buyers (2+ orders) vs one-time buyers vs zero-order prospects.
+                Repeat buyers vs one-time buyers vs zero-order prospects.
               </p>
               <div className="mt-5">
                 <DonutChart
@@ -84,10 +88,28 @@ export default function CustomerAnalysisPage() {
             </Card>
 
             <Card className="p-6">
-              <h2 className="text-base font-semibold text-slate-900">RFM Segment Distribution</h2>
+              <h2 className="text-base font-semibold text-slate-900">
+                Customer Health Score (0–100)
+              </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Customer count grouped by Recency-Frequency-Monetary tier.
+                Weighted score: 40% Spend + 30% Frequency + 30% Recency.
               </p>
+              <div className="mt-4">
+                <VerticalBarChart
+                  color="#059669"
+                  bars={data.scoreDistribution.map((s) => ({
+                    label: s.bucket,
+                    value: s.count,
+                    secondaryValue: s.count,
+                    tooltip: `Health Score ${s.bucket}: ${s.count} customer(s)`,
+                  }))}
+                />
+              </div>
+            </Card>
+
+            <Card className="p-6">
+              <h2 className="text-base font-semibold text-slate-900">RFM Segment Distribution</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Customers grouped by RFM tier.</p>
               <div className="mt-4">
                 <VerticalBarChart
                   color="#4f46e5"
@@ -102,11 +124,30 @@ export default function CustomerAnalysisPage() {
             </Card>
           </div>
 
+          <Card className="p-6">
+            <h2 className="text-base font-semibold text-slate-900">
+              Top 10 Customers by Lifetime Spending
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Pareto share: top 20% of customers contribute {data.top20RevenueSharePct}% of total
+              customer LTV.
+            </p>
+            <div className="mt-4">
+              <HorizontalBarChart
+                items={data.topCustomers.map((c) => ({
+                  label: `${c.name} (${c.ordersCount} orders · Score ${c.healthScore})`,
+                  value: c.ltvCents,
+                  valueLabel: formatMoney(c.ltvCents),
+                }))}
+              />
+            </div>
+          </Card>
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card className="p-6">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-slate-900">
-                  Highest-LTV Customers (Top 5)
+                  Highest-LTV Customers (Top 10)
                 </h2>
                 <Badge variant="emerald">VIP Leaders</Badge>
               </div>
@@ -115,7 +156,7 @@ export default function CustomerAnalysisPage() {
                   <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                     <tr>
                       <th className="py-2 pr-3">Customer</th>
-                      <th className="py-2 pr-3">RFM</th>
+                      <th className="py-2 pr-3">Score</th>
                       <th className="py-2 pr-3">Orders</th>
                       <th className="py-2 text-right">LTV</th>
                     </tr>
@@ -133,7 +174,9 @@ export default function CustomerAnalysisPage() {
                           <p className="text-xs text-slate-500">{c.email}</p>
                         </td>
                         <td className="py-2.5 pr-3">
-                          <Badge variant="indigo">{c.rfmSegment.replace(/_/g, ' ')}</Badge>
+                          <Badge variant={c.healthScore >= 70 ? 'emerald' : 'indigo'}>
+                            {c.healthScore}/100
+                          </Badge>
                         </td>
                         <td className="py-2.5 pr-3 text-slate-700">{c.ordersCount}</td>
                         <td className="py-2.5 text-right font-semibold text-emerald-700">
@@ -158,7 +201,7 @@ export default function CustomerAnalysisPage() {
                   <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
                     <tr>
                       <th className="py-2 pr-3">Customer</th>
-                      <th className="py-2 pr-3">RFM</th>
+                      <th className="py-2 pr-3">Score</th>
                       <th className="py-2 pr-3">Orders</th>
                       <th className="py-2 text-right">LTV</th>
                     </tr>
@@ -176,7 +219,7 @@ export default function CustomerAnalysisPage() {
                           <p className="text-xs text-slate-500">{c.email}</p>
                         </td>
                         <td className="py-2.5 pr-3">
-                          <Badge variant="neutral">{c.rfmSegment.replace(/_/g, ' ')}</Badge>
+                          <Badge variant="neutral">{c.healthScore}/100</Badge>
                         </td>
                         <td className="py-2.5 pr-3 text-slate-700">{c.ordersCount}</td>
                         <td className="py-2.5 text-right font-semibold text-amber-700">

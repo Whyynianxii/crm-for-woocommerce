@@ -5,10 +5,21 @@ import { Download } from 'lucide-react';
 import Link from 'next/link';
 import React, { useState } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { AreaTrendChart, VerticalBarChart } from '@/components/charts';
+import { AreaTrendChart, DonutChart, VerticalBarChart } from '@/components/charts';
 import { Badge, Button, Card, Input, StatCard } from '@/components/ui';
 import { AnalyticsOverview } from '@/lib/analytics-types';
 import { apiFetch, formatDate, formatMoney } from '@/lib/api';
+
+const STATUS_COLORS: Record<string, string> = {
+  completed: '#059669',
+  processing: '#4f46e5',
+  'on-hold': '#f59e0b',
+  pending: '#0284c7',
+  cancelled: '#ef4444',
+  refunded: '#e11d48',
+  failed: '#64748b',
+  deleted: '#94a3b8',
+};
 
 export default function OrderAnalysisPage() {
   const [from, setFrom] = useState('');
@@ -24,6 +35,18 @@ export default function OrderAnalysisPage() {
       return apiFetch<AnalyticsOverview>(`/analytics/overview${qs ? `?${qs}` : ''}`);
     },
   });
+
+  function applyPresetDays(days: number) {
+    if (days === 0) {
+      setFrom('');
+      setTo('');
+      return;
+    }
+    const now = new Date();
+    const start = new Date(now.getTime() - days * 86400_000);
+    setFrom(start.toISOString().slice(0, 10));
+    setTo(now.toISOString().slice(0, 10));
+  }
 
   function downloadDailyCsv() {
     if (!data) return;
@@ -52,7 +75,7 @@ export default function OrderAnalysisPage() {
   return (
     <AppShell
       title="Order & Day Analysis"
-      subtitle="Inspect daily revenue curves, peak shopping days, order size buckets, highest orders, and least orders."
+      subtitle="Inspect daily revenue curves, orders per day, peak shopping days, order value histograms, highest orders, and least orders."
       actions={
         <>
           <Button variant="secondary" onClick={downloadDailyCsv} disabled={!data}>
@@ -67,35 +90,41 @@ export default function OrderAnalysisPage() {
     >
       <div className="space-y-6">
         <Card className="p-4">
-          <div className="flex flex-wrap items-end gap-4">
-            <div>
-              <label htmlFor="from-date" className="mb-1 block text-xs font-medium text-slate-600">
-                From Date
-              </label>
-              <Input
-                id="from-date"
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end gap-4">
+              <div>
+                <label
+                  htmlFor="from-date"
+                  className="mb-1 block text-xs font-medium text-slate-600"
+                >
+                  From Date
+                </label>
+                <Input
+                  id="from-date"
+                  type="date"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="to-date" className="mb-1 block text-xs font-medium text-slate-600">
+                  To Date
+                </label>
+                <Input
+                  id="to-date"
+                  type="date"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="to-date" className="mb-1 block text-xs font-medium text-slate-600">
-                To Date
-              </label>
-              <Input id="to-date" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <div className="flex flex-wrap gap-1.5">
+              {[7, 30, 90, 0].map((d) => (
+                <Button key={d} variant="secondary" onClick={() => applyPresetDays(d)}>
+                  {d === 0 ? 'All Time' : `Last ${d}D`}
+                </Button>
+              ))}
             </div>
-            {(from || to) && (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setFrom('');
-                  setTo('');
-                }}
-              >
-                Reset Range
-              </Button>
-            )}
           </div>
         </Card>
 
@@ -134,7 +163,7 @@ export default function OrderAnalysisPage() {
               <StatCard
                 label="Total Refunded"
                 value={formatMoney(data.totalRefundedCents)}
-                hint={`${data.refundRate}% of gross order volume`}
+                hint={`${data.refundRate}% of gross (${formatMoney(data.grossRevenueCents)})`}
               />
             </div>
 
@@ -156,11 +185,31 @@ export default function OrderAnalysisPage() {
               </Card>
 
               <Card className="p-6">
+                <h2 className="text-base font-semibold text-slate-900">Orders Per Day</h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Order volume per active day across the selected window.
+                </p>
+                <div className="mt-4">
+                  <VerticalBarChart
+                    color="#4f46e5"
+                    bars={data.dailyAnalysis.map((d) => ({
+                      label: d.date.slice(5),
+                      value: d.ordersCount,
+                      secondaryValue: d.ordersCount,
+                      tooltip: `${d.date}: ${d.ordersCount} order(s) (${formatMoney(d.revenueCents)})`,
+                    }))}
+                  />
+                </div>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <Card className="p-6">
                 <h2 className="text-base font-semibold text-slate-900">
                   Day-of-Week Analysis (Mon – Sun)
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Bar height = revenue; number above bar = order count.
+                  Peak days by revenue and order count.
                 </p>
                 <div className="mt-4">
                   <VerticalBarChart
@@ -174,13 +223,10 @@ export default function OrderAnalysisPage() {
                   />
                 </div>
               </Card>
-            </div>
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Card className="p-6">
-                <h2 className="text-base font-semibold text-slate-900">
-                  Order Value Distribution (Histogram)
-                </h2>
+                <h2 className="text-base font-semibold text-slate-900">Order Value Distribution</h2>
+                <p className="mt-0.5 text-xs text-slate-500">Basket size histogram.</p>
                 <div className="mt-4">
                   <VerticalBarChart
                     color="#7c3aed"
@@ -196,31 +242,16 @@ export default function OrderAnalysisPage() {
 
               <Card className="p-6">
                 <h2 className="text-base font-semibold text-slate-900">
-                  Order Status Breakdown ({data.allOrdersCount} total orders)
+                  Order Status Distribution ({data.allOrdersCount})
                 </h2>
-                <div className="mt-4 space-y-3">
-                  {data.orderStatusBreakdown.map((s) => {
-                    const pct =
-                      data.allOrdersCount > 0
-                        ? Math.round((s.count / data.allOrdersCount) * 100)
-                        : 0;
-                    return (
-                      <div key={s.status} className="space-y-1">
-                        <div className="flex justify-between text-xs font-medium">
-                          <span className="capitalize text-slate-700">{s.status}</span>
-                          <span className="text-slate-900">
-                            {s.count} ({pct}%) · {formatMoney(s.totalCents)}
-                          </span>
-                        </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                          <div
-                            className="h-full rounded-full bg-indigo-600"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="mt-4">
+                  <DonutChart
+                    slices={data.orderStatusBreakdown.map((s) => ({
+                      label: `${s.status} (${formatMoney(s.totalCents)})`,
+                      value: s.count,
+                      color: STATUS_COLORS[s.status] ?? '#64748b',
+                    }))}
+                  />
                 </div>
               </Card>
             </div>

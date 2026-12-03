@@ -304,3 +304,55 @@ export function DonutChart({
     </div>
   );
 }
+
+/**
+ * Horizontal Bar Chart for ranked leaderboards (Top Customers, Top Products).
+ */
+export function HorizontalBarChart({
+  items,
+}: {
+  items: Array<{ label: string; value: number; valueLabel: string; color?: string }>;
+}) {
+  const maxVal = Math.max(1, ...items.map((i) => i.value));
+  const palette = [
+    '#4f46e5',
+    '#6366f1',
+    '#7c3aed',
+    '#0284c7',
+    '#059669',
+    '#10b981',
+    '#d97706',
+    '#f59e0b',
+    '#64748b',
+    '#94a3b8',
+  ];
+
+  if (items.length === 0) {
+    return <p className="text-xs text-slate-500">No ranked data available.</p>;
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {items.map((item, idx) => {
+        const pct = Math.max(4, Math.round((item.value / maxVal) * 100));
+        return (
+          <div key={item.label} className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="truncate font-medium text-slate-800">{item.label}</span>
+              <span className="font-semibold text-slate-900">{item.valueLabel}</span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full transition-all"
+                style={{
+                  width: `${pct}%`,
+                  backgroundColor: item.color ?? palette[idx % palette.length],
+                }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

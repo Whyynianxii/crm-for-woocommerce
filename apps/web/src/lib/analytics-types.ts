@@ -19,11 +19,31 @@ export interface CustomerExtremumRow {
   ltvCents: number;
   ordersCount: number;
   rfmSegment: string;
+  healthScore: number;
   marketingConsent: boolean;
+}
+
+export interface ProactiveInsight {
+  id: string;
+  severity: 'success' | 'info' | 'warning' | 'danger';
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionHref: string;
+}
+
+export interface ActivityFeedItem {
+  id: string;
+  kind: 'order' | 'status' | 'refund';
+  title: string;
+  subtitle: string;
+  href: string;
+  occurredAt: string;
 }
 
 export interface AnalyticsOverview {
   totalRevenueCents: number;
+  grossRevenueCents: number;
   totalOrders: number;
   allOrdersCount: number;
   totalRefundedCents: number;
@@ -37,6 +57,11 @@ export interface AnalyticsOverview {
   consentedCustomers: number;
   repeatPurchaseRate: number;
   averageOrderValueCents: number;
+  avgDaysToSecondOrder: number | null;
+  top20RevenueSharePct: number;
+  recent7dRevenueCents: number;
+  prior7dRevenueCents: number;
+  revenueDeltaPct: number | null;
   revenueByMonth: Array<{ month: string; revenueCents: number; ordersCount: number }>;
   dailyAnalysis: Array<{
     date: string;
@@ -53,11 +78,14 @@ export interface AnalyticsOverview {
   }>;
   orderValueBuckets: Array<{ label: string; count: number; revenueCents: number }>;
   orderStatusBreakdown: Array<{ status: string; count: number; totalCents: number }>;
+  scoreDistribution: Array<{ bucket: string; count: number }>;
   highestOrders: OrderExtremumRow[];
   leastOrders: OrderExtremumRow[];
   topCustomers: CustomerExtremumRow[];
   leastCustomers: CustomerExtremumRow[];
   topProducts: Array<{ name: string; sku: string; unitsSold: number; revenueCents: number }>;
+  proactiveInsights: ProactiveInsight[];
+  recentActivity: ActivityFeedItem[];
   cohorts: Array<{
     cohortMonth: string;
     cohortSize: number;
