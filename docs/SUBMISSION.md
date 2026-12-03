@@ -46,8 +46,6 @@ CRM-for-WooCommerce is a full-stack, Hexagonal-Architecture Customer Relationshi
 ## Links
 - **Repository URL:** `<ADD_GITHUB_REPO_URL>`
 - **Deployed Demo URL:** `<ADD_DEPLOYED_URL>`
-- **Video 1 (Plan — 2 min):** `<ADD_VIDEO_1_URL>` (Script: `docs/VIDEO_PLAN_SCRIPT.md`)
-- **Video 2 (Process & Demo — 2 min):** `<ADD_VIDEO_2_URL>` (Script: `docs/VIDEO_PROCESS_SCRIPT.md`)
 
 ## Known Limitations
 1. **Single-Store UI in v1:** The database schema uses `storeId` composite unique keys (`UNIQUE(storeId, wooOrderId)`, etc.) for multi-store readiness, while v1 configures one store via environment variables.
