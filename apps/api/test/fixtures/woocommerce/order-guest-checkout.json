@@ -1,0 +1,28 @@
+{
+  "id": 9002,
+  "number": "9002",
+  "customer_id": 0,
+  "status": "processing",
+  "currency": "USD",
+  "total": "48.00",
+  "total_refunded": "0.00",
+  "date_created_gmt": "2026-12-02T08:20:00",
+  "date_modified_gmt": "2026-12-02T08:21:00",
+  "billing": {
+    "first_name": "Guest",
+    "last_name": "Buyer",
+    "email": "  GUEST.BUYER@Example.COM ",
+    "phone": "+1-555-0144"
+  },
+  "line_items": [
+    {
+      "id": 21,
+      "product_id": 44,
+      "sku": "DRP-002",
+      "name": "Ceramic Pour-Over Dripper",
+      "quantity": 1,
+      "total": "48.00"
+    }
+  ],
+  "refunds": []
+}

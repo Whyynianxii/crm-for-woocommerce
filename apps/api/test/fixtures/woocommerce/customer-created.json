@@ -1,0 +1,26 @@
+{
+  "id": 201,
+  "email": "claire.dubois@example.com",
+  "first_name": "Claire",
+  "last_name": "Dubois",
+  "username": "claired",
+  "billing": {
+    "first_name": "Claire",
+    "last_name": "Dubois",
+    "company": "Studio Claire",
+    "address_1": "42 Rue de Rivoli",
+    "city": "Paris",
+    "postcode": "75004",
+    "country": "FR",
+    "email": "claire.dubois@example.com",
+    "phone": "+33-1-55-55-01-99"
+  },
+  "shipping": {
+    "first_name": "Claire",
+    "last_name": "Dubois",
+    "city": "Paris",
+    "country": "FR"
+  },
+  "date_created_gmt": "2026-12-01T10:15:00",
+  "date_modified_gmt": "2026-12-01T10:15:00"
+}

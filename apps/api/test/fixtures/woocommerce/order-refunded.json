@@ -1,0 +1,42 @@
+{
+  "id": 9001,
+  "number": "9001",
+  "customer_id": 201,
+  "status": "refunded",
+  "currency": "USD",
+  "total": "149.50",
+  "total_refunded": "149.50",
+  "date_created_gmt": "2026-12-01T11:00:00",
+  "date_modified_gmt": "2026-12-02T14:00:00",
+  "billing": {
+    "first_name": "Claire",
+    "last_name": "Dubois",
+    "email": "claire.dubois@example.com"
+  },
+  "line_items": [
+    {
+      "id": 11,
+      "product_id": 42,
+      "sku": "KTL-003",
+      "name": "Precision Gooseneck Kettle",
+      "quantity": 1,
+      "total": "89.00"
+    },
+    {
+      "id": 12,
+      "product_id": 43,
+      "sku": "ESP-001",
+      "name": "Artisan Espresso Blend",
+      "quantity": 2,
+      "total": "60.50"
+    }
+  ],
+  "refunds": [
+    {
+      "id": 301,
+      "reason": "Damaged in transit",
+      "total": "-149.50",
+      "date_created_gmt": "2026-12-02T14:00:00"
+    }
+  ]
+}
