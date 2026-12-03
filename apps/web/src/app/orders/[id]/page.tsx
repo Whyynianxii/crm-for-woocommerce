@@ -143,6 +143,36 @@ export default function OrderDetailPage() {
               </div>
             </Card>
 
+            {(data.refunds ?? []).length > 0 || data.refundedCents > 0 ? (
+              <Card className="p-6">
+                <h2 className="text-base font-semibold text-slate-900">Refunds</h2>
+                {(data.refunds ?? []).length === 0 ? (
+                  <p className="mt-2 text-sm text-slate-600">
+                    Total refunded: {formatMoney(data.refundedCents, data.currency)}
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {data.refunds!.map((rf) => (
+                      <li
+                        key={rf.id}
+                        className="flex items-center justify-between rounded-lg bg-rose-50/70 px-3.5 py-2.5"
+                      >
+                        <div>
+                          <p className="font-medium text-rose-900">
+                            {rf.reason || 'WooCommerce Refund'}
+                          </p>
+                          <p className="text-xs text-rose-600">{formatDate(rf.createdAt)}</p>
+                        </div>
+                        <span className="font-semibold text-rose-700">
+                          -{formatMoney(rf.amountCents, data.currency)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            ) : null}
+
             <Card className="p-6">
               <h2 className="text-base font-semibold text-slate-900">
                 Status & Lifecycle Timeline

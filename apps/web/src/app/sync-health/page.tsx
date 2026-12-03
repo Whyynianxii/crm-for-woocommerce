@@ -39,6 +39,17 @@ interface DlqItem {
   createdAt: string;
 }
 
+interface AgentAuditLogItem {
+  id: string;
+  agentType: 'insight' | 'outreach' | 'segment';
+  customerId: string | null;
+  toolCallsJson: Array<{ tool: string; args: Record<string, unknown>; resultPreview: string }>;
+  outputJson: Record<string, unknown>;
+  status: string;
+  latencyMs: number;
+  createdAt: string;
+}
+
 export default function SyncHealthPage() {
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -53,9 +64,16 @@ export default function SyncHealthPage() {
     queryFn: () => apiFetch<DlqItem[]>('/sync/dlq'),
   });
 
+  const { data: auditLogs, error: auditError } = useQuery({
+    queryKey: ['ai-audit-logs'],
+    queryFn: () => apiFetch<AgentAuditLogItem[]>('/ai/audit-logs?limit=25'),
+    retry: false,
+  });
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['sync-status'] });
     queryClient.invalidateQueries({ queryKey: ['sync-dlq'] });
+    queryClient.invalidateQueries({ queryKey: ['ai-audit-logs'] });
   };
 
   const backfillMutation = useMutation({
@@ -83,6 +101,7 @@ export default function SyncHealthPage() {
       );
       refresh();
     },
+    onError: (e) => setFeedback(e instanceof Error ? e.message : 'Reconciliation failed'),
   });
 
   const replayMutation = useMutation({
@@ -95,8 +114,8 @@ export default function SyncHealthPage() {
 
   return (
     <AppShell
-      title="Sync Health & Dead-Letter Queue"
-      subtitle="Monitor WooCommerce backfill cursors, idempotent webhook deliveries, and replay failed events."
+      title="Sync Health, DLQ & AI Audit Logs"
+      subtitle="Monitor WooCommerce backfill cursors, idempotent webhook deliveries, DLQ replays, and Agentic AI tool-call traces."
       actions={
         <>
           <Button
@@ -222,6 +241,57 @@ export default function SyncHealthPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="text-base font-semibold text-slate-900">AI Agent Tool-Call Audit Logs</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Every Insight, Outreach, and Segment agent invocation with tool trace and schema
+            validation status.
+          </p>
+          {auditError ? (
+            <p className="mt-3 text-xs text-slate-500">
+              Admin role required to view AI audit logs.
+            </p>
+          ) : !auditLogs || auditLogs.length === 0 ? (
+            <div className="mt-3">
+              <EmptyState
+                title="No AI agent runs logged yet"
+                description="Run Customer Insight, Outreach Draft, or Segment AI to inspect tool traces here."
+              />
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {auditLogs.map((log) => (
+                <div key={log.id} className="rounded-lg border border-slate-200 p-4 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="indigo">{log.agentType}</Badge>
+                      <Badge variant={log.status === 'SUCCESS' ? 'emerald' : 'rose'}>
+                        {log.status}
+                      </Badge>
+                      <span className="text-slate-500">{log.latencyMs}ms</span>
+                    </div>
+                    <span className="text-slate-400">{formatDate(log.createdAt)}</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {log.toolCallsJson.length === 0 ? (
+                      <span className="text-slate-400">No external tool calls</span>
+                    ) : (
+                      log.toolCallsJson.map((tc, i) => (
+                        <Badge key={`${log.id}-${i}`} variant="neutral">
+                          {tc.tool}()
+                        </Badge>
+                      ))
+                    )}
+                  </div>
+                  <pre className="mt-2 overflow-x-auto rounded bg-slate-50 p-2 text-[11px] text-slate-700">
+                    {JSON.stringify(log.outputJson, null, 2)}
+                  </pre>
+                </div>
+              ))}
             </div>
           )}
         </Card>

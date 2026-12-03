@@ -45,6 +45,13 @@ interface Customer360Response {
     sentAt: string | null;
     createdAt: string;
   }>;
+  consentHistory: Array<{
+    id: string;
+    channel: string;
+    consented: boolean;
+    source: string;
+    createdAt: string;
+  }>;
 }
 
 interface InsightResponse {
@@ -167,6 +174,41 @@ export default function Customer360Page() {
 
   const { customer } = data;
   const fullName = `${customer.firstName} ${customer.lastName}`.trim() || customer.email || 'Guest';
+
+  const unifiedTimeline = [
+    ...data.orders.map((o) => ({
+      id: `order-${o.id}`,
+      type: 'Order',
+      title: `Order #${o.orderNumber} (${o.status})`,
+      detail: formatMoney(o.totalCents, o.currency),
+      occurredAt: o.wooCreatedAt,
+      href: `/orders/${o.id}`,
+    })),
+    ...data.communications.map((c) => ({
+      id: `comm-${c.id}`,
+      type: 'Email',
+      title: `${c.subject} (${c.status})`,
+      detail: 'Outbound email communication',
+      occurredAt: c.sentAt ?? c.createdAt,
+      href: undefined,
+    })),
+    ...data.notes.map((n) => ({
+      id: `note-${n.id}`,
+      type: 'Note',
+      title: n.body,
+      detail: `By ${n.authorName ?? 'CRM Agent'}`,
+      occurredAt: n.createdAt,
+      href: undefined,
+    })),
+    ...(data.consentHistory ?? []).map((ch) => ({
+      id: `consent-${ch.id}`,
+      type: 'Consent',
+      title: ch.consented ? 'Opted into marketing' : 'Opted out of marketing',
+      detail: `Source: ${ch.source}`,
+      occurredAt: ch.createdAt,
+      href: undefined,
+    })),
+  ].sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
 
   return (
     <AppShell
@@ -362,6 +404,61 @@ export default function Customer360Page() {
             </Card>
 
             <Card className="p-6">
+              <h2 className="text-base font-semibold text-slate-900">
+                Unified Customer Timeline ({unifiedTimeline.length})
+              </h2>
+              {unifiedTimeline.length === 0 ? (
+                <div className="mt-3">
+                  <EmptyState
+                    title="No timeline activity"
+                    description="Orders, emails, notes, and consent changes appear chronologically here."
+                  />
+                </div>
+              ) : (
+                <ul className="mt-4 space-y-2.5">
+                  {unifiedTimeline.map((ev) => (
+                    <li
+                      key={ev.id}
+                      className="flex items-start justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={
+                              ev.type === 'Order'
+                                ? 'indigo'
+                                : ev.type === 'Email'
+                                  ? 'emerald'
+                                  : ev.type === 'Consent'
+                                    ? 'amber'
+                                    : 'neutral'
+                            }
+                          >
+                            {ev.type}
+                          </Badge>
+                          {ev.href ? (
+                            <Link
+                              href={ev.href}
+                              className="truncate font-medium text-indigo-600 hover:underline"
+                            >
+                              {ev.title}
+                            </Link>
+                          ) : (
+                            <span className="truncate font-medium text-slate-800">{ev.title}</span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">{ev.detail}</p>
+                      </div>
+                      <span className="shrink-0 text-xs text-slate-400">
+                        {formatDate(ev.occurredAt)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card className="p-6">
               <h2 className="text-base font-semibold text-slate-900">Communication Log</h2>
               {data.communications.length === 0 ? (
                 <div className="mt-3">
@@ -403,7 +500,19 @@ export default function Customer360Page() {
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {data.tags.map((t) => (
                   <Badge key={t.id} variant="indigo">
-                    {t.name}
+                    <span>{t.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove tag ${t.name}`}
+                      className="ml-1.5 text-indigo-500 hover:text-indigo-900"
+                      onClick={() =>
+                        updateCustomerMutation.mutate({
+                          tags: data.tags.filter((x) => x.id !== t.id).map((x) => x.name),
+                        })
+                      }
+                    >
+                      ×
+                    </button>
                   </Badge>
                 ))}
               </div>

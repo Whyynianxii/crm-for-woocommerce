@@ -10,14 +10,15 @@ import {
   Mail,
   Package,
   PieChart,
+  Search,
   ShoppingBag,
   Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ApiError, apiFetch } from '@/lib/api';
-import { Badge, Button } from './ui';
+import { Badge, Button, Input } from './ui';
 
 interface AuthMeResponse {
   user: {
@@ -53,6 +54,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
+  const [quickSearch, setQuickSearch] = useState('');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['auth-me'],
@@ -94,6 +96,27 @@ export function AppShell({
             <p className="text-sm font-bold text-slate-900">WooCommerce CRM</p>
             <p className="text-xs text-slate-500">Hexagonal Edition</p>
           </div>
+        </div>
+
+        <div className="px-3 pt-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (quickSearch.trim()) {
+                router.push(`/customers?search=${encodeURIComponent(quickSearch.trim())}`);
+              }
+            }}
+            className="relative"
+          >
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              aria-label="Quick search customers"
+              placeholder="Quick customer search..."
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              className="pl-8 text-xs"
+            />
+          </form>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
