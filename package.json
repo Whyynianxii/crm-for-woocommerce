@@ -13,7 +13,7 @@
     "dev:api": "npm run dev --workspace=apps/api",
     "dev:web": "npm run dev --workspace=apps/web",
     "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/api && npm run build --workspace=apps/web",
-    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web",
+    "typecheck": "npm run build --workspace=packages/shared && npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web",
     "lint": "eslint packages apps --ext .ts,.tsx",
     "format:check": "prettier --check \"packages/**/*.ts\" \"apps/**/*.{ts,tsx}\"",
     "format": "prettier --write \"packages/**/*.ts\" \"apps/**/*.{ts,tsx}\"",
