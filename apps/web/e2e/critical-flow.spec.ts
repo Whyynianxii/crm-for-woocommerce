@@ -79,7 +79,16 @@ test('critical flow: signed webhook -> customer 360 -> automation email logged -
   await page.getByRole('button', { name: 'Approve & Send Email' }).click();
   await expect(page.getByText(/Approved outreach email sent and logged/i)).toBeVisible();
 
-  // 6. Visit Sync Health & Workflows to confirm pages render cleanly
+  // 6. Visit Order & Day Analysis, Customer Analysis, Sync Health & Workflows
+  await page.goto('/analysis/orders');
+  await expect(page.getByRole('heading', { name: /Order & Day Analysis/i })).toBeVisible();
+  await expect(page.getByText(/Highest Orders \(Top 5\)/i)).toBeVisible();
+  await expect(page.getByText(/Least Orders \(Lowest 5\)/i)).toBeVisible();
+
+  await page.goto('/analysis/customers');
+  await expect(page.getByRole('heading', { name: /Customer & Product Analysis/i })).toBeVisible();
+  await expect(page.getByText(/Highest-LTV Customers/i)).toBeVisible();
+
   await page.goto('/sync-health');
   await expect(
     page.getByRole('heading', { name: /Sync Health & Dead-Letter Queue/i }),

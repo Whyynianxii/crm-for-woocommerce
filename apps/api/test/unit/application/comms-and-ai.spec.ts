@@ -175,6 +175,16 @@ describe('Templates, Automations, Segments, Analytics & Agentic AI', () => {
     expect(overview.totalRevenueCents).toBe(23700);
     expect(overview.repeatCustomers).toBe(1);
     expect(overview.cohorts.length).toBeGreaterThanOrEqual(1);
+    expect(overview.highestOrderCents).toBe(10000);
+    expect(overview.leastOrderCents).toBe(4800);
+    expect(overview.highestOrders[0].orderNumber).toBe('WC-5001');
+    expect(overview.leastOrders[0].orderNumber).toBe('WC-5003');
+    expect(overview.topCustomers[0].name).toBe('Alice Chen');
+    expect(overview.leastCustomers[0].name).toBe('Marcus Vance');
+    expect(overview.dayOfWeekAnalysis).toHaveLength(7);
+    expect(overview.dailyAnalysis.length).toBeGreaterThanOrEqual(1);
+    expect(overview.orderValueBuckets).toHaveLength(4);
+    expect(overview.topProducts.length).toBeGreaterThanOrEqual(1);
 
     const logs = await aiAgents.listAuditLogs();
     expect(logs).toHaveLength(3);

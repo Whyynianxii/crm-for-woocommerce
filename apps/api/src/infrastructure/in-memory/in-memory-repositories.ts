@@ -1070,3 +1070,356 @@ export function seedInMemoryDatabase(db: InMemoryDatabase, storeId: string): voi
     ],
   });
 }
+
+/**
+ * Enriches the in-memory store for interactive live UI demos (skipped when NODE_ENV=test).
+ */
+export function seedRichDemoShowcase(db: InMemoryDatabase, storeId: string): void {
+  const now = new Date();
+  const day = 86400_000;
+
+  const extraCustomers: Array<{
+    id: string;
+    wooCustomerId: number | null;
+    email: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    ltvCents: number;
+    ordersCount: number;
+    r: number;
+    f: number;
+    m: number;
+    seg: CustomerEntity['rfmSegment'];
+    consent: boolean;
+    daysAgoCreated: number;
+  }> = [
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+      wooCustomerId: 103,
+      email: 'priya.nair@example.com',
+      firstName: 'Priya',
+      lastName: 'Nair',
+      phone: '+1-555-0103',
+      ltvCents: 41200,
+      ordersCount: 4,
+      r: 5,
+      f: 4,
+      m: 4,
+      seg: 'champions',
+      consent: true,
+      daysAgoCreated: 85,
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
+      wooCustomerId: 104,
+      email: 'liam.oconnor@example.com',
+      firstName: 'Liam',
+      lastName: "O'Connor",
+      phone: '+1-555-0104',
+      ltvCents: 28600,
+      ordersCount: 3,
+      r: 4,
+      f: 3,
+      m: 4,
+      seg: 'loyal',
+      consent: true,
+      daysAgoCreated: 72,
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5',
+      wooCustomerId: 105,
+      email: 'sofia.martinez@example.com',
+      firstName: 'Sofia',
+      lastName: 'Martinez',
+      phone: '+1-555-0105',
+      ltvCents: 1800,
+      ordersCount: 1,
+      r: 4,
+      f: 1,
+      m: 1,
+      seg: 'new_customers',
+      consent: true,
+      daysAgoCreated: 9,
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee6',
+      wooCustomerId: 106,
+      email: 'noah.kim@example.com',
+      firstName: 'Noah',
+      lastName: 'Kim',
+      phone: '+1-555-0106',
+      ltvCents: 16400,
+      ordersCount: 3,
+      r: 2,
+      f: 3,
+      m: 3,
+      seg: 'at_risk',
+      consent: false,
+      daysAgoCreated: 110,
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee7',
+      wooCustomerId: null,
+      email: 'elena.guest@example.com',
+      firstName: 'Elena',
+      lastName: 'Rostova',
+      phone: '+1-555-0107',
+      ltvCents: 3200,
+      ordersCount: 1,
+      r: 5,
+      f: 1,
+      m: 1,
+      seg: 'new_customers',
+      consent: true,
+      daysAgoCreated: 4,
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee8',
+      wooCustomerId: 108,
+      email: 'daniel.park@example.com',
+      firstName: 'Daniel',
+      lastName: 'Park',
+      phone: '+1-555-0108',
+      ltvCents: 0,
+      ordersCount: 0,
+      r: 1,
+      f: 1,
+      m: 1,
+      seg: 'prospect',
+      consent: true,
+      daysAgoCreated: 18,
+    },
+  ];
+
+  for (const c of extraCustomers) {
+    db.customers.set(c.id, {
+      id: c.id,
+      storeId,
+      wooCustomerId: c.wooCustomerId,
+      email: c.email,
+      firstName: c.firstName,
+      lastName: c.lastName,
+      phone: c.phone,
+      billingAddress: { city: 'Austin', country: 'US' },
+      shippingAddress: { city: 'Austin', country: 'US' },
+      ltvCents: c.ltvCents,
+      ordersCount: c.ordersCount,
+      rfmRecency: c.r,
+      rfmFrequency: c.f,
+      rfmMonetary: c.m,
+      rfmSegment: c.seg,
+      marketingConsent: c.consent,
+      unsubscribedAt: c.consent ? null : new Date(now.getTime() - 12 * day),
+      anonymizedAt: null,
+      mergedIntoId: null,
+      wooUpdatedAt: now,
+      createdAt: new Date(now.getTime() - c.daysAgoCreated * day),
+      updatedAt: now,
+    });
+  }
+
+  const extraOrders: Array<{
+    id: string;
+    wooOrderId: number;
+    customerId: string;
+    status: OrderEntity['status'];
+    totalCents: number;
+    refundedCents: number;
+    daysAgo: number;
+    product: { wooProductId: number; sku: string; name: string; quantity: number };
+  }> = [
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff4',
+      wooOrderId: 5004,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+      status: 'completed',
+      totalCents: 24800,
+      refundedCents: 0,
+      daysAgo: 1,
+      product: { wooProductId: 4, sku: 'GRN-004', name: 'Burr Coffee Grinder Pro', quantity: 1 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff5',
+      wooOrderId: 5005,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+      status: 'completed',
+      totalCents: 7200,
+      refundedCents: 0,
+      daysAgo: 15,
+      product: { wooProductId: 1, sku: 'ESP-001', name: 'Artisan Espresso Blend', quantity: 3 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff6',
+      wooOrderId: 5006,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+      status: 'completed',
+      totalCents: 4400,
+      refundedCents: 0,
+      daysAgo: 42,
+      product: { wooProductId: 2, sku: 'DRP-002', name: 'Ceramic Pour-Over Dripper', quantity: 1 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff7',
+      wooOrderId: 5007,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+      status: 'completed',
+      totalCents: 4800,
+      refundedCents: 0,
+      daysAgo: 78,
+      product: { wooProductId: 1, sku: 'ESP-001', name: 'Artisan Espresso Blend', quantity: 2 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff8',
+      wooOrderId: 5008,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
+      status: 'completed',
+      totalCents: 17800,
+      refundedCents: 0,
+      daysAgo: 3,
+      product: { wooProductId: 3, sku: 'KTL-003', name: 'Precision Gooseneck Kettle', quantity: 2 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff9',
+      wooOrderId: 5009,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
+      status: 'processing',
+      totalCents: 6000,
+      refundedCents: 0,
+      daysAgo: 6,
+      product: { wooProductId: 5, sku: 'MUG-005', name: 'Double-Wall Tasting Cups', quantity: 2 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff10',
+      wooOrderId: 5010,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
+      status: 'completed',
+      totalCents: 4800,
+      refundedCents: 0,
+      daysAgo: 26,
+      product: { wooProductId: 2, sku: 'DRP-002', name: 'Ceramic Pour-Over Dripper', quantity: 1 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff11',
+      wooOrderId: 5011,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5',
+      status: 'completed',
+      totalCents: 1800,
+      refundedCents: 0,
+      daysAgo: 5,
+      product: {
+        wooProductId: 6,
+        sku: 'FLT-006',
+        name: 'Unbleached Paper Filters (100ct)',
+        quantity: 1,
+      },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff12',
+      wooOrderId: 5012,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee6',
+      status: 'completed',
+      totalCents: 9600,
+      refundedCents: 1200,
+      daysAgo: 64,
+      product: { wooProductId: 1, sku: 'ESP-001', name: 'Artisan Espresso Blend', quantity: 4 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff13',
+      wooOrderId: 5013,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee6',
+      status: 'completed',
+      totalCents: 8000,
+      refundedCents: 0,
+      daysAgo: 92,
+      product: { wooProductId: 3, sku: 'KTL-003', name: 'Precision Gooseneck Kettle', quantity: 1 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff14',
+      wooOrderId: 5014,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee7',
+      status: 'processing',
+      totalCents: 3200,
+      refundedCents: 0,
+      daysAgo: 4,
+      product: { wooProductId: 5, sku: 'MUG-005', name: 'Double-Wall Tasting Cups', quantity: 1 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff15',
+      wooOrderId: 5015,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee8',
+      status: 'cancelled',
+      totalCents: 8900,
+      refundedCents: 0,
+      daysAgo: 7,
+      product: { wooProductId: 3, sku: 'KTL-003', name: 'Precision Gooseneck Kettle', quantity: 1 },
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-ffffffffff16',
+      wooOrderId: 5016,
+      customerId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      status: 'refunded',
+      totalCents: 4800,
+      refundedCents: 4800,
+      daysAgo: 8,
+      product: { wooProductId: 2, sku: 'DRP-002', name: 'Ceramic Pour-Over Dripper', quantity: 1 },
+    },
+  ];
+
+  for (const o of extraOrders) {
+    const createdAt = new Date(now.getTime() - o.daysAgo * day);
+    db.orders.set(o.id, {
+      id: o.id,
+      storeId,
+      wooOrderId: o.wooOrderId,
+      orderNumber: `WC-${o.wooOrderId}`,
+      customerId: o.customerId,
+      status: o.status,
+      wooSyncStatus: 'SYNCED',
+      currency: 'USD',
+      totalCents: o.totalCents,
+      refundedCents: o.refundedCents,
+      wooCreatedAt: createdAt,
+      wooUpdatedAt: createdAt,
+      deletedAt: null,
+      canonicalHash: `seed-hash-${o.wooOrderId}`,
+      createdAt,
+      updatedAt: createdAt,
+      items: [
+        {
+          id: `item-${o.wooOrderId}`,
+          orderId: o.id,
+          wooProductId: o.product.wooProductId,
+          sku: o.product.sku,
+          name: o.product.name,
+          quantity: o.product.quantity,
+          totalCents: o.totalCents,
+        },
+      ],
+      refunds:
+        o.refundedCents > 0
+          ? [
+              {
+                id: `ref-${o.wooOrderId}`,
+                orderId: o.id,
+                wooRefundId: o.wooOrderId + 9000,
+                amountCents: o.refundedCents,
+                reason: 'Customer return',
+                createdAt,
+              },
+            ]
+          : [],
+      shipments: [],
+      statusHistory: [
+        {
+          id: `hist-${o.wooOrderId}`,
+          orderId: o.id,
+          fromStatus: 'pending',
+          toStatus: o.status,
+          source: 'woocommerce_sync',
+          changedAt: createdAt,
+        },
+      ],
+    });
+  }
+}

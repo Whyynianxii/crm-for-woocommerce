@@ -49,6 +49,7 @@ import {
   InMemorySyncRepository,
   InMemoryUserRepository,
   seedInMemoryDatabase,
+  seedRichDemoShowcase,
 } from '../../infrastructure/in-memory/in-memory-repositories';
 import { AnthropicLlmAdapter } from '../../infrastructure/llm/anthropic-llm.adapter';
 import { MockLlmAdapter } from '../../infrastructure/llm/mock-llm.adapter';
@@ -151,6 +152,9 @@ export class AppModule implements OnModuleInit, OnModuleDestroy {
     const memoryDb = overrides.memoryDb ?? new InMemoryDatabase();
     if (useMemoryStorage && memoryDb.users.size === 0) {
       seedInMemoryDatabase(memoryDb, config.storeId);
+      if (config.nodeEnv !== 'test') {
+        seedRichDemoShowcase(memoryDb, config.storeId);
+      }
     }
 
     const storageProviders = useMemoryStorage

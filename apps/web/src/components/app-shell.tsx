@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   BarChart3,
+  CalendarRange,
   Filter,
   LogOut,
   Mail,
   Package,
+  PieChart,
   ShoppingBag,
   Users,
 } from 'lucide-react';
@@ -28,6 +30,8 @@ interface AuthMeResponse {
 
 const NAV_ITEMS = [
   { href: '/', label: 'Analytics', icon: BarChart3 },
+  { href: '/analysis/orders', label: 'Order & Day Analysis', icon: CalendarRange },
+  { href: '/analysis/customers', label: 'Customer Analysis', icon: PieChart },
   { href: '/customers', label: 'Customers', icon: Users },
   { href: '/orders', label: 'Orders', icon: ShoppingBag },
   { href: '/workflows', label: 'Workflows', icon: Mail },
