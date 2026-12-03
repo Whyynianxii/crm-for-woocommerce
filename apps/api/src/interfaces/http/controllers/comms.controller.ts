@@ -9,6 +9,7 @@ import {
 } from '../../../application/ports/repositories.port';
 import { AutomationEngineUseCase } from '../../../application/use-cases/comms/automation-engine.use-case';
 import { NotFoundError } from '../../../application/use-cases/customers/customer.use-case';
+import { APP_CONFIG, AppConfig } from '../../../infrastructure/config/app-config';
 import { AuthTokenPayload } from '../../../infrastructure/auth/crypto-services';
 import { CurrentUser, Public, Roles } from '../common/auth.guards';
 
@@ -28,6 +29,7 @@ export class CommsController {
   constructor(
     @Inject(AutomationEngineUseCase) private readonly automationUseCase: AutomationEngineUseCase,
     @Inject(COMMUNICATION_REPOSITORY) private readonly commRepo: CommunicationRepository,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @ApiBearerAuth()
@@ -73,6 +75,14 @@ export class CommsController {
       isActive: input.isActive,
       createdAt: new Date(),
     });
+  }
+
+  @ApiBearerAuth()
+  @Roles('admin')
+  @Post('automations/run-winback')
+  @HttpCode(200)
+  runWinback() {
+    return this.automationUseCase.runWinbackSweep(this.config.storeId, 60);
   }
 
   @ApiBearerAuth()

@@ -134,6 +134,7 @@ export class AppModule implements OnModuleInit, OnModuleDestroy {
       });
       this.sweeperTimer = setInterval(() => {
         this.syncUseCase.sweepStaleWebhooks().catch(() => undefined);
+        this.syncUseCase.flushPendingOutbox().catch(() => undefined);
       }, 60_000);
     }
   }

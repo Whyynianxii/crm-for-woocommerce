@@ -688,8 +688,9 @@ export class WooSyncUseCase {
   }
 
   private async dispatchDomainEvent(event: Parameters<EventBusPort['publish']>[0]): Promise<void> {
+    const outboxId = crypto.randomUUID();
     await this.syncRepo.enqueueOutboxEvent({
-      id: crypto.randomUUID(),
+      id: outboxId,
       aggregateType: event.aggregateType,
       aggregateId: event.aggregateId,
       eventType: event.eventType,
@@ -700,7 +701,42 @@ export class WooSyncUseCase {
       createdAt: new Date(),
       publishedAt: null,
     });
-    await this.eventBus.publish(event);
+    try {
+      await this.eventBus.publish(event);
+      try {
+        await this.syncRepo.markOutboxPublished(outboxId);
+      } catch {
+        // Prior idempotent outbox record kept its original id
+      }
+    } catch {
+      try {
+        await this.syncRepo.markOutboxFailed(outboxId);
+      } catch {
+        // Ignore missing row when idempotent insert skipped duplicate
+      }
+    }
+  }
+
+  async flushPendingOutbox(limit = 50): Promise<number> {
+    const pending = await this.syncRepo.listPendingOutboxEvents(limit);
+    let published = 0;
+    for (const ev of pending) {
+      try {
+        await this.eventBus.publish({
+          eventType: ev.eventType as Parameters<EventBusPort['publish']>[0]['eventType'],
+          aggregateType: ev.aggregateType as 'customer' | 'order',
+          aggregateId: ev.aggregateId,
+          idempotencyKey: ev.idempotencyKey,
+          occurredAt: ev.createdAt.toISOString(),
+          payload: ev.payload,
+        });
+        await this.syncRepo.markOutboxPublished(ev.id);
+        published++;
+      } catch {
+        await this.syncRepo.markOutboxFailed(ev.id);
+      }
+    }
+    return published;
   }
 }
 

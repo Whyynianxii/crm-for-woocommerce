@@ -120,15 +120,7 @@ export class OrderUseCase {
           source: 'crm_manual',
         },
       };
-      await this.syncRepo.enqueueOutboxEvent({
-        id: crypto.randomUUID(),
-        ...event,
-        status: 'PENDING',
-        attempts: 0,
-        createdAt: now,
-        publishedAt: null,
-      });
-      await this.eventBus.publish(event);
+      await this.publishWithOutbox(event, now);
     }
 
     return saved;
@@ -182,18 +174,40 @@ export class OrderUseCase {
         trackingUrl: shipment.trackingUrl,
       },
     };
+    await this.publishWithOutbox(event, now);
+
+    const updated = await this.orderRepo.findById(order.id);
+    return updated ?? order;
+  }
+
+  private async publishWithOutbox(
+    event: Parameters<EventBusPort['publish']>[0],
+    now: Date,
+  ): Promise<void> {
+    const outboxId = crypto.randomUUID();
     await this.syncRepo.enqueueOutboxEvent({
-      id: crypto.randomUUID(),
+      id: outboxId,
       ...event,
       status: 'PENDING',
       attempts: 0,
       createdAt: now,
       publishedAt: null,
     });
-    await this.eventBus.publish(event);
-
-    const updated = await this.orderRepo.findById(order.id);
-    return updated ?? order;
+    try {
+      await this.eventBus.publish(event);
+      try {
+        await this.syncRepo.markOutboxPublished(outboxId);
+      } catch {
+        // Ignore if idempotent upsert retained original row id
+      }
+    } catch (err) {
+      try {
+        await this.syncRepo.markOutboxFailed(outboxId);
+      } catch {
+        // Ignore missing outbox row on duplicate idempotency key
+      }
+      throw err;
+    }
   }
 
   private async recalculateCustomerLtv(customerId: string): Promise<void> {

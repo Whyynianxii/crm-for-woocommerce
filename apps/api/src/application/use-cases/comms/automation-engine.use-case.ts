@@ -70,7 +70,10 @@ export class AutomationEngineUseCase {
         continue;
       }
 
-      const idempotencyKey = `${rule.id}:${customer.id}:${event.aggregateId}`;
+      const idempotencyKey =
+        event.eventType === 'customer.inactive_60d'
+          ? `${rule.id}:${event.idempotencyKey}`
+          : `${rule.id}:${customer.id}:${event.aggregateId}`;
       const scheduledFor = new Date(Date.now() + rule.delayMinutes * 60_000);
       const { created, run } = await this.commRepo.createAutomationRunIfNew({
         id: crypto.randomUUID(),
@@ -361,6 +364,52 @@ export class AutomationEngineUseCase {
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     });
+  }
+
+  async runWinbackSweep(
+    storeId: string,
+    inactiveDays = 60,
+  ): Promise<{ evaluated: number; enrolled: number }> {
+    const customers = await this.customerRepo.listAllActive(storeId);
+    const cutoff = Date.now() - inactiveDays * 86400_000;
+    let evaluated = 0;
+    let enrolled = 0;
+
+    for (const customer of customers) {
+      if (
+        customer.anonymizedAt ||
+        customer.mergedIntoId ||
+        !customer.email ||
+        !customer.marketingConsent ||
+        customer.unsubscribedAt
+      ) {
+        continue;
+      }
+      const orders = await this.orderRepo.listByCustomerId(customer.id);
+      const qualifying = orders.filter(
+        (o) => !o.deletedAt && (o.status === 'completed' || o.status === 'processing'),
+      );
+      if (qualifying.length === 0) continue;
+
+      evaluated++;
+      const latest = qualifying.reduce(
+        (a, b) => (b.wooCreatedAt > a.wooCreatedAt ? b : a),
+        qualifying[0],
+      );
+      if (latest.wooCreatedAt.getTime() <= cutoff) {
+        const count = await this.handleDomainEvent({
+          eventType: 'customer.inactive_60d',
+          aggregateType: 'customer',
+          aggregateId: customer.id,
+          idempotencyKey: `customer.inactive_60d:${customer.id}:${new Date().toISOString().slice(0, 7)}`,
+          occurredAt: new Date().toISOString(),
+          payload: { customerId: customer.id, daysInactive: inactiveDays },
+        });
+        enrolled += count;
+      }
+    }
+
+    return { evaluated, enrolled };
   }
 
   private async matchesRuleConditions(

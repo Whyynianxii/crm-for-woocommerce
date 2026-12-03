@@ -2,6 +2,7 @@ import { OrderStatus } from '@crm/shared';
 
 export type DomainEventType =
   | 'customer.created'
+  | 'customer.inactive_60d'
   | 'order.created'
   | 'order.status_changed'
   | 'order.completed'
