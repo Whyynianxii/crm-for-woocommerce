@@ -184,9 +184,71 @@ describe('Templates, Automations, Segments, Analytics & Agentic AI', () => {
     expect(overview.dayOfWeekAnalysis).toHaveLength(7);
     expect(overview.dailyAnalysis.length).toBeGreaterThanOrEqual(1);
     expect(overview.orderValueBuckets).toHaveLength(4);
+    expect(overview.scoreDistribution).toHaveLength(5);
+    expect(overview.topCustomers[0].healthScore).toBeGreaterThan(0);
+    expect(overview.top20RevenueSharePct).toBeGreaterThan(0);
+    expect(overview.recentActivity.length).toBeGreaterThanOrEqual(1);
     expect(overview.topProducts.length).toBeGreaterThanOrEqual(1);
 
     const logs = await aiAgents.listAuditLogs();
     expect(logs).toHaveLength(3);
+
+    const ranged = await analytics.getOverview({
+      from: new Date(Date.now() - 40 * 86400_000),
+      to: new Date(),
+    });
+    expect(ranged.totalOrders).toBeGreaterThanOrEqual(2);
+  });
+
+  it('computes proactive insights for at-risk customers, 7d revenue delta, and score buckets', async () => {
+    const { analytics, custRepo, ordRepo } = setup();
+    const atRiskId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee9';
+    await custRepo.save({
+      id: atRiskId,
+      storeId: 'default-store',
+      wooCustomerId: 909,
+      email: 'atrisk@example.com',
+      firstName: 'AtRisk',
+      lastName: 'Buyer',
+      phone: '',
+      billingAddress: null,
+      shippingAddress: null,
+      ltvCents: 60000,
+      ordersCount: 6,
+      rfmRecency: 1,
+      rfmFrequency: 5,
+      rfmMonetary: 5,
+      rfmSegment: 'at_risk',
+      marketingConsent: true,
+      unsubscribedAt: null,
+      anonymizedAt: null,
+      mergedIntoId: null,
+      wooUpdatedAt: new Date(),
+      createdAt: new Date(Date.now() - 90 * 86400_000),
+      updatedAt: new Date(),
+    });
+    await ordRepo.saveOrderGraph({
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff9',
+      storeId: 'default-store',
+      wooOrderId: 9091,
+      orderNumber: 'WC-9091',
+      customerId: atRiskId,
+      status: 'completed',
+      wooSyncStatus: 'SYNCED',
+      currency: 'USD',
+      totalCents: 12000,
+      refundedCents: 0,
+      wooCreatedAt: new Date(Date.now() - 10 * 86400_000),
+      wooUpdatedAt: new Date(Date.now() - 10 * 86400_000),
+      deletedAt: null,
+      canonicalHash: 'h-9091',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const overview = await analytics.getOverview();
+    expect(overview.proactiveInsights.some((i) => i.id === 'at-risk')).toBe(true);
+    expect(overview.proactiveInsights.some((i) => i.id === 'weekly-momentum')).toBe(true);
+    expect(overview.proactiveInsights.some((i) => i.id === 'fulfillment-queue')).toBe(true);
   });
 });

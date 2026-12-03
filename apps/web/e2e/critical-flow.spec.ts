@@ -79,16 +79,22 @@ test('critical flow: signed webhook -> customer 360 -> automation email logged -
   await page.getByRole('button', { name: 'Approve & Send Email' }).click();
   await expect(page.getByText(/Approved outreach email sent and logged/i)).toBeVisible();
 
-  // 6. Visit Order & Day Analysis, Customer Analysis, Sync Health & Workflows
+  // 6. Visit Order & Day Analysis, Customer Analysis, Orders, Segments, Sync Health & Workflows
   await page.goto('/analysis/orders');
   await expect(page.getByRole('heading', { name: /Order & Day Analysis/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Orders Per Day' })).toBeVisible();
   await expect(page.getByText(/Highest Orders \(Top 5\)/i)).toBeVisible();
   await expect(page.getByText(/Least Orders \(Lowest 5\)/i)).toBeVisible();
 
   await page.goto('/analysis/customers');
   await expect(page.getByRole('heading', { name: /Customer & Product Analysis/i })).toBeVisible();
-  await expect(page.getByText(/Highest-LTV Customers/i)).toBeVisible();
+  await expect(page.getByText(/Customer Health Score \(0–100\)/i)).toBeVisible();
+  await expect(page.getByText(/Top 10 Customers by Lifetime Spending/i)).toBeVisible();
 
+  await page.goto('/orders');
+  await expect(page.getByRole('heading', { name: /^Orders$/i })).toBeVisible();
+  await page.goto('/segments');
+  await expect(page.getByRole('heading', { name: /Segments & AI Segment Builder/i })).toBeVisible();
   await page.goto('/sync-health');
   await expect(
     page.getByRole('heading', { name: /Sync Health & Dead-Letter Queue/i }),
